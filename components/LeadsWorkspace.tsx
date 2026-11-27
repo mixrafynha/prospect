@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Bookmark, Check, Copy, ExternalLink, Eye, Globe, Mail, MapPin, MessageSquare, Search, Phone, PanelRightOpen, Sparkles, Star, Layers3, Target, X, Map } from "lucide-react";
+import { ArrowRight, Bookmark, Check, Copy, ExternalLink, Eye, Globe, Mail, MapPin, MessageSquare, Search, Phone, PanelRightOpen, Sparkles, Star, Layers3, Target, X, Map, Instagram } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import SiteHeader from "@/components/SiteHeader";
 import Reveal from "@/components/Reveal";
@@ -137,8 +137,8 @@ function outreachStatusWeight(status?: string | null) {
 }
 
 export default function LeadsWorkspace() {
-  const [query, setQuery] = useState("Institut de beauté");
-  const [location, setLocation] = useState("Rennes");
+  const [query, setQuery] = useState("beauty salon");
+  const [location, setLocation] = useState("Lisbon, Portugal");
   const [radius, setRadius] = useState(10000);
   const [activeSearchLocation, setActiveSearchLocation] = useState<{ label: string; radiusMeters: number; latitude: number | null; longitude: number | null } | null>(null);
   const [loading, setLoading] = useState(false);
@@ -257,6 +257,7 @@ export default function LeadsWorkspace() {
       lead.name,
       lead.address,
       lead.website,
+      lead.instagram?.url || "",
       lead.maps,
       lead.rating ?? "",
       lead.userRatingCount ?? "",
@@ -270,7 +271,7 @@ export default function LeadsWorkspace() {
     ].map(csvEscape).join(","));
 
     const csv = [
-      "Business,Address,Website,Google Maps,Rating,Review Count,Phone,Phone E164,Phone Type,Phone Source,Has Mobile,Mobile Prefix,Weak Score",
+      "Business,Address,Website,Instagram,Google Maps,Rating,Review Count,Phone,Phone E164,Phone Type,Phone Source,Has Mobile,Mobile Prefix,Weak Score",
       ...rows,
     ].join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
@@ -527,7 +528,7 @@ export default function LeadsWorkspace() {
                 </div>
                 <div className="search-field hero-field location">
                   <label>Location</label>
-                  <input className="input" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Guilvinec, France" onKeyDown={(e) => e.key === "Enter" && searchLeads()} />
+                  <input className="input" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Lisbon, Portugal (Europe except France)" onKeyDown={(e) => e.key === "Enter" && searchLeads()} />
                 </div>
                 <div className="search-field hero-field radius">
                   <label>Radius</label>
@@ -702,6 +703,7 @@ export default function LeadsWorkspace() {
                         <div className="lead-links">
                           {lead.maps ? <a href={lead.maps} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}><MapPin size={15} /> Google</a> : null}
                           {lead.website ? <a href={lead.website} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}><Globe size={15} /> Website</a> : null}
+                          {lead.instagram?.url ? <a href={lead.instagram.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}><Instagram size={15} /> @{lead.instagram.username}</a> : null}
                           {primaryPhone ? <button onClick={(e) => { e.stopPropagation(); openProspect(lead); }}><Target size={15} /> Prospect</button> : null}
                           {primaryPhone?.normalizedE164 && leadHasMobile(lead) ? <button onClick={async (e) => { e.stopPropagation(); setSelectedLead(lead); setSmsLead(lead); const nextMessage = buildSmsMessage(lead); setSmsMessage(nextMessage); updateLeadStatus(lead, "contacted"); await openSmsComposer(lead, nextMessage); }}><MessageSquare size={15} /> SMS</button> : null}
                           {primaryPhone?.normalizedE164 ? <a href={`tel:${primaryPhone.normalizedE164}`} onClick={(e) => { e.stopPropagation(); updateLeadStatus(lead, "contacted"); }}><Phone size={15} /> Call</a> : null}

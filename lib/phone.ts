@@ -1,7 +1,7 @@
 import { parsePhoneNumberFromString } from "libphonenumber-js";
 import type { PhoneNumberData, PhoneType } from "@/lib/types";
 
-const PHONE_REGEX = /(?:(?:\+|00)\s*33(?:\s*\(0\))?[\s.-]*)?(?:0[\s.-]*)?[1-9](?:[\s.-]*\d{2}){4}/g;
+const PHONE_REGEX = /(?:(?:\+|00)\s*\d{1,3}[\s().-]*)?(?:\(?\d{2,4}\)?[\s.-]*)?[\d][\d\s().-]{5,18}\d/g;
 
 function compact(value: string) {
   return value.replace(/\s+/g, " ").trim();
@@ -18,21 +18,8 @@ function normalizeExtractedInput(input: string) {
   normalized = normalized.replace(/\(0\)/g, "");
   normalized = normalized.replace(/\s+/g, "");
   normalized = normalized.replace(/-/g, "").replace(/\./g, "");
-  if (normalized.startsWith("0033")) {
-    normalized = `+${normalized.slice(2)}`;
-  }
-  if (normalized.startsWith("+330")) {
-    normalized = `+33${normalized.slice(4)}`;
-  }
-  if (normalized.startsWith("+33") && normalized.length >= 4 && normalized[3] !== "0") {
-    return normalized;
-  }
-  if (normalized.startsWith("0") && normalized.length >= 10) {
-    return `+33${normalized.slice(1)}`;
-  }
-  if (/^\d{9}$/.test(normalized)) {
-    return `+33${normalized}`;
-  }
+  if (normalized.startsWith("00")) return `+${normalized.slice(2)}`;
+  if (normalized.startsWith("+")) return normalized;
   return normalized;
 }
 
@@ -55,16 +42,16 @@ function typeFromLibPhoneNumber(value: ReturnType<typeof parsePhoneNumberFromStr
   return classifyNational(fallbackNational);
 }
 
-export function normalizeFrenchPhone(rawPhone: string, source: PhoneNumberData["source"], sourceUrl: string | null): PhoneNumberData | null {
+export function normalizeInternationalPhone(rawPhone: string, source: PhoneNumberData["source"], sourceUrl: string | null): PhoneNumberData | null {
   const original = compact(rawPhone);
   if (!original) return null;
 
-  const parsed = parsePhoneNumberFromString(original, "FR");
+  const candidate = normalizeExtractedInput(original);
+  const parsed = parsePhoneNumberFromString(candidate || original);
   const normalizedE164 = parsed?.isValid() ? parsed.number : null;
   const national = parsed?.isValid() ? parsed.formatNational() : null;
   const cleanNational = national ? national.replace(/\s+/g, " ").trim() : null;
-  const fallbackCandidate = normalizeExtractedInput(original);
-  const nationalDigits = parsed?.nationalNumber || (fallbackCandidate ? digitsOnly(fallbackCandidate.replace(/^\+33/, "0")) : "");
+  const nationalDigits = parsed?.nationalNumber || (candidate ? digitsOnly(candidate) : "");
 
   const normalizedNational = cleanNational || (normalizedE164 ? `0${nationalDigits}` : null);
   const valid = Boolean(parsed?.isValid() && normalizedE164);
@@ -87,7 +74,7 @@ export function normalizeFrenchPhone(rawPhone: string, source: PhoneNumberData["
 export function findPhonesInText(html: string, source: PhoneNumberData["source"], sourceUrl: string | null) {
   const matches = html.match(PHONE_REGEX) || [];
   const normalized = matches
-    .map((value) => normalizeFrenchPhone(value, source, sourceUrl))
+    .map((value) => normalizeInternationalPhone(value, source, sourceUrl))
     .filter((value): value is PhoneNumberData => Boolean(value));
 
   const deduped = new Map<string, PhoneNumberData>();

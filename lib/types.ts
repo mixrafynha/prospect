@@ -19,6 +19,13 @@ export type PhoneNumberData = {
   isMobile: boolean;
 };
 
+export type InstagramInfo = {
+  username: string | null;
+  url: string | null;
+  followers?: number | null;
+  source?: string | null;
+};
+
 export type AuditDetail = {
   category: "performance" | "seo" | "accessibility" | "best-practices" | "technical";
   label: string;
@@ -36,6 +43,7 @@ export type Lead = Metrics & {
   resolvedWebsiteUri?: string | null;
   websiteFinal?: string | null;
   websiteMismatch?: boolean;
+  instagram?: InstagramInfo;
   maps: string;
   photoName?: string | null;
   businessStatus: string | null;

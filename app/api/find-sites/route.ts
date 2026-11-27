@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { buildWeakScore } from "@/lib/scoring";
-import { dedupePhones, normalizeFrenchPhone } from "@/lib/phone";
+import { dedupePhones, normalizeInternationalPhone } from "@/lib/phone";
 import { enrichWebsiteContacts } from "@/lib/websiteEnrichment";
 import { safePublicUrl } from "@/lib/safeFetch";
+import { findInstagramForLead } from "@/lib/leads/findInstagram";
 import type { Lead, PhoneNumberData } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -68,6 +69,7 @@ const PAGE_SIZE = 15;
 const LEAD_CONCURRENCY = 4;
 const DEFAULT_RADIUS_METERS = 10000;
 const ALLOWED_RADIUS_METERS = new Set([2000, 5000, 10000, 20000, 50000]);
+const EUROPEAN_REGION_CODES = ["at","be","bg","ch","cy","cz","de","dk","ee","es","fi","gr","hr","hu","ie","is","it","li","lt","lu","lv","mt","nl","no","pl","pt","ro","se","si","sk","uk"];
 
 function logStep(step: string, data?: unknown) {
   console.log(`[FIND-SITES] ${step}`, data ?? "");
@@ -153,7 +155,7 @@ async function searchPage(query: string, location: ResolvedLocation | null, page
     },
     body: JSON.stringify({
       textQuery: query,
-      languageCode: "fr",
+      languageCode: "en",
       pageSize: PAGE_SIZE,
       ...(location
         ? {
@@ -201,9 +203,8 @@ async function autocompleteLocation(input: string) {
     },
     body: JSON.stringify({
       input,
-      languageCode: "fr",
-      regionCode: "fr",
-      includedRegionCodes: ["fr"],
+      languageCode: "en",
+      includedRegionCodes: EUROPEAN_REGION_CODES,
     }),
   });
 
@@ -402,8 +403,10 @@ async function searchBusinesses(query: string, location: ResolvedLocation | null
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
 
-  if (!location) return results;
-  const filtered = results.filter((place) => {
+  // France is intentionally out of scope for this European expansion.
+  const nonFrenchResults = results.filter((place) => !normalizeText(place.formattedAddress || "").includes("france"));
+  if (!location) return nonFrenchResults;
+  const filtered = nonFrenchResults.filter((place) => {
     const coordinates = normalizeCoordinates(place);
     if (!coordinates) {
       logStep("PLACE_WITHOUT_LOCATION", { name: place.displayName?.text || null, placeId: place.id || null });
@@ -431,7 +434,7 @@ async function searchBusinesses(query: string, location: ResolvedLocation | null
     const vb = typeof b.userRatingCount === "number" ? b.userRatingCount : 0;
     return vb - va;
   });
-  logStep("PLACES AFTER RADIUS FILTER", { before: results.length, after: filtered.length });
+  logStep("PLACES AFTER RADIUS FILTER", { before: nonFrenchResults.length, after: filtered.length });
   return filtered;
 }
 
@@ -473,7 +476,7 @@ function phonesFromPlace(place: GooglePlace): PhoneNumberData[] {
   return dedupePhones(
     [place.nationalPhoneNumber, place.internationalPhoneNumber]
       .filter((value): value is string => Boolean(value))
-      .map((value) => normalizeFrenchPhone(value, "google", place.googleMapsUri || null))
+      .map((value) => normalizeInternationalPhone(value, "google", place.googleMapsUri || null))
       .filter((value): value is PhoneNumberData => Boolean(value))
   );
 }
@@ -609,6 +612,9 @@ export async function POST(request: Request) {
       const websiteMismatch = Boolean(googleWebsiteUri && resolvedWebsiteUri && normalizeDomain(googleWebsiteUri) !== normalizeDomain(resolvedWebsiteUri));
       const websiteFinal = websiteMismatch ? googleWebsiteUri : resolvedWebsiteUri || googleWebsiteUri;
       const website = websiteFinal || "";
+      const instagram = website
+        ? await findInstagramForLead({ website, name, address: place.formattedAddress || "" })
+        : { username: null, url: null, followers: null, source: null };
 
       const metrics = includeAnalysis && website
         ? await checkPageSpeed(website)
@@ -628,6 +634,7 @@ export async function POST(request: Request) {
         resolvedWebsiteUri,
         websiteFinal,
         websiteMismatch,
+        instagram,
         maps: place.googleMapsUri || "",
         photoName: place.photos?.[0]?.name || null,
         businessStatus: place.businessStatus || null,
