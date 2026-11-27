@@ -69,7 +69,6 @@ const PAGE_SIZE = 15;
 const LEAD_CONCURRENCY = 4;
 const DEFAULT_RADIUS_METERS = 10000;
 const ALLOWED_RADIUS_METERS = new Set([2000, 5000, 10000, 20000, 50000]);
-const EUROPEAN_REGION_CODES = ["at","be","bg","ch","cy","cz","de","dk","ee","es","fi","gr","hr","hu","ie","is","it","li","lt","lu","lv","mt","nl","no","pl","pt","ro","se","si","sk","uk"];
 
 function logStep(step: string, data?: unknown) {
   console.log(`[FIND-SITES] ${step}`, data ?? "");
@@ -204,7 +203,6 @@ async function autocompleteLocation(input: string) {
     body: JSON.stringify({
       input,
       languageCode: "en",
-      includedRegionCodes: EUROPEAN_REGION_CODES,
     }),
   });
 
