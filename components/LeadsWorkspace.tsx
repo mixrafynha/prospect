@@ -7,6 +7,7 @@ import Reveal from "@/components/Reveal";
 import type { Lead, PhoneNumberData } from "@/lib/types";
 import { buildSmsHref, buildSmsLink, buildSmsMessage, buildSmsMessageVariants, type SmsMessageVariant } from "@/lib/smsTemplate";
 import SmsQr from "@/components/SmsQr";
+import LocationPicker from "@/components/LocationPicker";
 import { getFrenchPhoneVariants, loadOutreachHistory, normalizeFrenchPhoneForSearch, upsertOutreachContact, updateOutreachStatus, type OutreachHistoryItem } from "@/lib/leads/outreachHistory";
 
 function csvEscape(value: unknown) {
@@ -139,6 +140,8 @@ function outreachStatusWeight(status?: string | null) {
 export default function LeadsWorkspace() {
   const [query, setQuery] = useState("beauty salon");
   const [location, setLocation] = useState("Lisbon, Portugal");
+  const [pickedCoordinates, setPickedCoordinates] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [showLocationPicker, setShowLocationPicker] = useState(false);
   const [radius, setRadius] = useState(10000);
   const [activeSearchLocation, setActiveSearchLocation] = useState<{ label: string; radiusMeters: number; latitude: number | null; longitude: number | null } | null>(null);
   const [loading, setLoading] = useState(false);
@@ -233,7 +236,7 @@ export default function LeadsWorkspace() {
       const response = await fetch("/api/find-sites", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query, locationText: location, radius, detectEmails: true, includeAnalysis: false }),
+        body: JSON.stringify({ query, locationText: location, lat: pickedCoordinates?.latitude, lng: pickedCoordinates?.longitude, radius, detectEmails: true, includeAnalysis: false }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Erro ao procurar leads");
@@ -529,7 +532,9 @@ export default function LeadsWorkspace() {
                 <div className="search-field hero-field location">
                   <label>Location</label>
                   <input className="input" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Lisbon, Portugal (Europe except France)" onKeyDown={(e) => e.key === "Enter" && searchLeads()} />
+                  <button type="button" className="location-picker-toggle" onClick={() => setShowLocationPicker((value) => !value)}>{showLocationPicker ? "Close map" : "Choose on map"}</button>
                 </div>
+                {showLocationPicker ? <div className="location-picker-shell"><LocationPicker latitude={pickedCoordinates?.latitude ?? null} longitude={pickedCoordinates?.longitude ?? null} onPick={(latitude, longitude) => { setPickedCoordinates({ latitude, longitude }); setLocation(`${latitude.toFixed(5)}, ${longitude.toFixed(5)}`); }} /><small>Click on the map to choose the search centre.</small></div> : null}
                 <div className="search-field hero-field radius">
                   <label>Radius</label>
                   <select className="input" value={radius} onChange={(e) => setRadius(Number(e.target.value))}>
@@ -654,6 +659,10 @@ export default function LeadsWorkspace() {
                   <p className="lead-subtitle">{lead.primaryType || "local business"}</p>
                   <p className="lead-address"><MapPin size={13} /> {lead.address}</p>
                   <p className="lead-address"><Map size={13} /> {distanceLabel(lead)}</p>
+                  <p className="lead-instagram-line">
+                    <Instagram size={13} />
+                    {lead.instagram?.url ? <a href={lead.instagram.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>@{lead.instagram.username}</a> : <span>Instagram not found</span>}
+                  </p>
                   <div className="lead-mini-metrics">
                     {lead.maps ? <span className="meta-inline"><Globe size={12} /> Google</span> : null}
                     {lead.website ? <span className="meta-inline"><Globe size={12} /> Website</span> : null}
@@ -733,6 +742,7 @@ export default function LeadsWorkspace() {
                   <div><strong>Google rating</strong><span>{selectedLead.rating ?? "—"}</span></div>
                   <div><strong>Review count</strong><span>{selectedLead.userRatingCount ?? "—"}</span></div>
                   <div><strong>Website</strong><span>{selectedLead.website ? "Available" : "No website"}</span></div>
+                  <div><strong>Instagram</strong><span>{selectedLead.instagram?.url ? <a href={selectedLead.instagram.url} target="_blank" rel="noreferrer">@{selectedLead.instagram.username}</a> : "Not found"}</span></div>
                   <div><strong>Google Maps</strong><span>{selectedLead.maps ? "Available" : "—"}</span></div>
                 </div>
                 <div className="drawer-section">
