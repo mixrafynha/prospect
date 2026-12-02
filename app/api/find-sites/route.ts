@@ -401,10 +401,8 @@ async function searchBusinesses(query: string, location: ResolvedLocation | null
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
 
-  // France is intentionally out of scope for this European expansion.
-  const nonFrenchResults = results.filter((place) => !normalizeText(place.formattedAddress || "").includes("france"));
-  if (!location) return nonFrenchResults;
-  const filtered = nonFrenchResults.filter((place) => {
+  if (!location) return results;
+  const filtered = results.filter((place) => {
     const coordinates = normalizeCoordinates(place);
     if (!coordinates) {
       logStep("PLACE_WITHOUT_LOCATION", { name: place.displayName?.text || null, placeId: place.id || null });
@@ -432,7 +430,7 @@ async function searchBusinesses(query: string, location: ResolvedLocation | null
     const vb = typeof b.userRatingCount === "number" ? b.userRatingCount : 0;
     return vb - va;
   });
-  logStep("PLACES AFTER RADIUS FILTER", { before: nonFrenchResults.length, after: filtered.length });
+  logStep("PLACES AFTER RADIUS FILTER", { before: results.length, after: filtered.length });
   return filtered;
 }
 

@@ -531,7 +531,7 @@ export default function LeadsWorkspace() {
                 </div>
                 <div className="search-field hero-field location">
                   <label>Location</label>
-                  <input className="input" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Lisbon, Portugal (Europe except France)" onKeyDown={(e) => e.key === "Enter" && searchLeads()} />
+                  <input className="input" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Lisbon, Portugal or Lyon, France" onKeyDown={(e) => e.key === "Enter" && searchLeads()} />
                   <button type="button" className="location-picker-toggle" onClick={() => setShowLocationPicker((value) => !value)}>{showLocationPicker ? "Close map" : "Choose on map"}</button>
                 </div>
                 {showLocationPicker ? <div className="location-picker-shell"><LocationPicker latitude={pickedCoordinates?.latitude ?? null} longitude={pickedCoordinates?.longitude ?? null} onPick={(latitude, longitude) => { setPickedCoordinates({ latitude, longitude }); setLocation(`${latitude.toFixed(5)}, ${longitude.toFixed(5)}`); }} /><small>Click on the map to choose the search centre.</small></div> : null}
